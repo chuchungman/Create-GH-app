@@ -1,0 +1,17 @@
+{
+  "_comment": "The 'url' field is automatically set to https://github.com/settings/apps/{app-name} or https://github.com/organizations/{org}/settings/apps/{app-name}",
+  "description": "Automated GitHub App created via manifest flow",
+  "webhook_url": "https://example.com/webhook",
+  "public": false,
+  "default_permissions": {
+    "contents": "read",
+    "metadata": "read",
+    "issues": "write",
+    "pull_requests": "write"
+  },
+  "default_events": [
+    "push",
+    "pull_request",
+    "issues"
+  ]
+}

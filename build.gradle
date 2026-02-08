@@ -1,0 +1,160 @@
+plugins {
+    id 'base'
+}
+
+description = 'GitHub App Creator - Automated GitHub App creation using Manifest Flow'
+version = '1.0.0'
+
+// Task to install Python dependencies
+task installDependencies(type: Exec) {
+    group = 'setup'
+    description = 'Install Python dependencies'
+
+    commandLine 'python', '-m', 'pip', 'install', '-r', 'requirements.txt'
+}
+
+// Task to install Playwright browsers
+task installPlaywright(type: Exec) {
+    group = 'setup'
+    description = 'Install Playwright browsers'
+    dependsOn installDependencies
+
+    commandLine 'python', '-m', 'playwright', 'install', 'chromium'
+}
+
+// Task to setup everything
+task setup {
+    group = 'setup'
+    description = 'Setup all dependencies (Python packages and Playwright)'
+    dependsOn installPlaywright
+}
+
+// Task to create GitHub App
+task createApp(type: Exec) {
+    group = 'application'
+    description = 'Create a GitHub App (use -PappName="..." -PghOrg="..." -Pdebug)'
+
+    // Get parameters from project properties
+    def appName = project.findProperty('appName') ?: System.getenv('APP_NAME')
+    def ghOrg = project.findProperty('ghOrg') ?: System.getenv('GH_ORG')
+    def enterpriseUrl = project.findProperty('enterpriseUrl') ?: System.getenv('ENTERPRISE_URL')
+    def debug = project.findProperty('debug') ?: System.getenv('DEBUG')
+
+    if (!appName) {
+        throw new GradleException('Please specify app name: -PappName="My App Name"')
+    }
+
+    // Build command
+    def cmd = ['python', 'create_gh_app.py', '--app-name', appName]
+
+    if (ghOrg) {
+        cmd.addAll(['--gh-org', ghOrg])
+    }
+
+    if (enterpriseUrl) {
+        cmd.addAll(['--enterprise-url', enterpriseUrl])
+    }
+
+    if (debug) {
+        cmd.add('--debug')
+    }
+
+    commandLine cmd
+
+    doFirst {
+        // Validate environment variables
+        if (!System.getenv('GH_USERNAME') || !System.getenv('GH_PASSWORD')) {
+            throw new GradleException('GH_USERNAME and GH_PASSWORD environment variables must be set')
+        }
+
+        println "="*60
+        println "Creating GitHub App: ${appName}"
+        if (ghOrg) {
+            println "Organization: ${ghOrg}"
+        }
+        println "="*60
+    }
+}
+
+// Task to run tests
+task test(type: Exec) {
+    group = 'verification'
+    description = 'Run component tests'
+
+    commandLine 'python', 'test_setup.py'
+}
+
+// Task to clean output directory
+task cleanOutput(type: Delete) {
+    group = 'build'
+    description = 'Clean output directory'
+    delete 'output'
+}
+
+// Task to clean debug files
+task cleanDebug(type: Delete) {
+    group = 'build'
+    description = 'Clean debug screenshots and files'
+    delete fileTree('.') {
+        include 'debug_*.png'
+        include 'debug_*.html'
+    }
+}
+
+// Override clean task
+clean {
+    dependsOn cleanOutput, cleanDebug
+}
+
+// Task to show help
+task help {
+    group = 'help'
+    description = 'Show usage help'
+
+    doLast {
+        println """
+GitHub App Creator - Gradle Tasks
+==================================
+
+Setup:
+  gradle setup                  - Install all dependencies
+
+Create App:
+  gradle createApp -PappName="My App"
+                                - Create a personal GitHub App
+
+  gradle createApp -PappName="My App" -PghOrg="my-org"
+                                - Create an organization GitHub App
+
+  gradle createApp -PappName="My App" -Pdebug
+                                - Create app in debug mode (shows browser)
+
+Test:
+  gradle test                   - Run component tests
+
+Clean:
+  gradle clean                  - Clean output and debug files
+  gradle cleanOutput            - Clean output directory only
+  gradle cleanDebug             - Clean debug files only
+
+Environment Variables:
+  GH_USERNAME                   - GitHub username (required)
+  GH_PASSWORD                   - GitHub password (required)
+  APP_NAME                      - Default app name
+  GH_ORG                        - Default organization name
+  ENTERPRISE_URL                - GitHub Enterprise URL (optional)
+
+Examples:
+  ./gradlew setup
+  export GH_USERNAME=myuser
+  export GH_PASSWORD=mypass
+  ./gradlew createApp -PappName="EIM001-00001"
+  ./gradlew createApp -PappName="MyApp" -PghOrg="mycompany" -Pdebug
+
+For more information, see README.md
+"""
+    }
+}
+
+// Set default task
+defaultTasks 'help'
